@@ -32,7 +32,7 @@ Cada etapa entrega um produto que a seguinte usa. `[x]` = feito, `[~]` = em anda
 - [x] Patch atual por ponto, buffer de 300 m (`download_ESRI_patchs.py`, QGIS).
 - [x] Série histórica por ponto, uma imagem por data de captura do ESRI Wayback
       (`download_wayback_patches.py`).
-- [~] Download da série para os 21 pontos de teste.
+- [x] Download da série para os 21 pontos de teste: 134 imagens, 5 a 10 datas por ponto (1999–2025).
 - [ ] Checagem de qualidade: nuvem, desalinhamento entre datas, imagens repetidas.
 
 ### 3. Rotulagem
@@ -115,3 +115,4 @@ Baixe o conteúdo da pasta do Drive para `dados/imagens/`.
 Tiles do ESRI World Imagery / Wayback servem para curadoria e pesquisa. Antes de usá-los
 para treinar modelos ou publicar derivados, confira os termos de uso da ESRI. Para produtos
 oficiais, prefira fontes com licença aberta (Sentinel-2, Planet NICFI, ortofotos públicas).
+

@@ -129,7 +129,10 @@ Release = data de publicação do mosaico ≠ data de captura da imagem.
    Chave da versão = tupla de `select`. Salta direto para o primeiro release com data
    anterior ao `select` mais novo — nº de requisições ≈ nº de versões.
    Blocos com `data` todo zero são pulados.
-4. Data de captura: metadado no **ponto central** (camada `23-z`). Sem metadado → `rel<data_release>`.
+4. Data de captura: metadado no **ponto central**, camada `23-z` e, se vazia, as camadas mais
+   grossas até 13. Sem metadado em nenhuma → `rel<data_release>`. Erro de rede/serviço (inclusive
+   `{"error":...}` com HTTP 200) é repetido 5× com backoff e, se persistir, o ponto vai para o
+   inventário como `erro:` — nunca cai em silêncio no nome `rel...`.
 5. Dedup: por padrão uma imagem por data de captura (fica a versão mais nova, que pode ter
    ajuste de cor/vizinhança); `--all-versions` mantém todas com sufixo `_r<release>`.
 6. Download: GDAL_WMS/TMS no release, resolução do zoom, `bilinear`, DEFLATE; descarta se
@@ -150,7 +153,9 @@ Release = data de publicação do mosaico ≠ data de captura da imagem.
 - Data de captura refere-se ao centro; bordas do patch podem ser mosaico de outra data.
 - Todas as versões no mesmo zoom do release mais recente; se um release antigo não tiver
   esse zoom, a imagem sai vazia (`status=vazia`).
-- ~1 min por ponto (dominado pelas consultas de metadado, paralelizadas com `--workers`).
+- ~1 min por ponto (dominado pelas consultas de metadado, paralelizadas com `--workers`, default 4).
+- Não rodar duas instâncias na mesma pasta de saída: o `inventario.csv` é reescrito no fim e
+  sobrescreve o da outra execução.
 
 ### 11.5 Exemplo verificado (ponto 1, Buriticupu-MA)
 

@@ -44,16 +44,19 @@ MIN_ZOOM = 12
 
 
 # ----------------------------------------------------------------- HTTP
-def get_json(url, retries=3):
+def get_json(url, retries=5):
     req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     for k in range(retries):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
-                return json.load(r)
+                j = json.load(r)
+            if isinstance(j, dict) and 'error' in j:   # ArcGIS devolve erro com HTTP 200
+                raise RuntimeError(j['error'])
+            return j
         except Exception:
             if k == retries - 1:
                 raise
-            time.sleep(2 * (k + 1))
+            time.sleep(3 * 2 ** k)
 
 
 # ----------------------------------------------------------------- Wayback
@@ -124,19 +127,25 @@ def distinct_versions(rels, block, z):
 
 
 def capture_metadata(rel, lon, lat, z):
-    """Data/resolução/fonte da imagem no ponto para o release. {} se não houver."""
+    """Data/resolução/fonte da imagem no ponto para o release.
+
+    Tenta a camada do zoom (23-z) e, se vazia, as camadas mais grossas. Retorna {}
+    só quando o ponto genuinamente não tem metadado; erro de rede é propagado
+    (depois das tentativas de get_json) para não gerar nome errado em silêncio.
+    """
     if not rel['meta_url']:
         return {}
-    layer = min(max(23 - z, 0), 13)
     q = urllib.parse.urlencode({
         'geometry': f'{lon},{lat}', 'geometryType': 'esriGeometryPoint', 'inSR': 4326,
         'spatialRel': 'esriSpatialRelIntersects', 'returnGeometry': 'false', 'f': 'json',
         'outFields': 'SRC_DATE,SRC_RES,SRC_ACC,NICE_NAME,NICE_DESC'})
-    try:
-        feats = get_json(f"{rel['meta_url']}/{layer}/query?{q}").get('features') or []
-    except Exception:
-        return {}
-    return feats[0]['attributes'] if feats else {}
+    for layer in range(min(max(23 - z, 0), 13), 14):
+        j = get_json(f"{rel['meta_url']}/{layer}/query?{q}")
+        if 'error' in j:
+            raise RuntimeError(f"metadado release {rel['id']}: {j['error']}")
+        if j.get('features'):
+            return j['features'][0]['attributes']
+    return {}
 
 
 # ----------------------------------------------------------------- geometria
@@ -263,7 +272,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='só lista as versões')
     ap.add_argument('--all-versions', action='store_true',
                     help='mantém versões com a mesma data de captura (sufixo _r<release>)')
-    ap.add_argument('--workers', type=int, default=6, help='consultas de metadado em paralelo')
+    ap.add_argument('--workers', type=int, default=4, help='consultas de metadado em paralelo')
     a = ap.parse_args()
 
     os.makedirs(a.out, exist_ok=True)
@@ -292,8 +301,13 @@ def main():
             continue
         print(f'id={p["id"]}: zoom {z}, {len(versions)} versões distintas')
 
-        with ThreadPoolExecutor(a.workers) as ex:
-            mds = list(ex.map(lambda v: capture_metadata(v[0], lon, lat, z), versions))
+        try:
+            with ThreadPoolExecutor(a.workers) as ex:
+                mds = list(ex.map(lambda v: capture_metadata(v[0], lon, lat, z), versions))
+        except Exception as e:
+            print(f'[ERRO] id={p["id"]}: {e}')
+            rows.append({'id': p['id'], 'status': f'erro: {e}'})
+            continue
         used = set()
         for (rel, _), md in zip(versions, mds):
             sd = str(md.get('SRC_DATE') or '')
