@@ -1,0 +1,60 @@
+Como o script funciona (leia antes de rodar)
+O script faz, para cada ponto do seu .shp:
+
+    Reprojeta o ponto para a zona UTM correta (calculada pela longitude) — isso é essencial para o buffer de 300 m ser em metros reais (se você fizer buffer(300) com o CRS em EPSG:4326, o QGIS vai entender "300 graus" e gerar um lixo gigante).
+    Cria o buffer de 300 m e pega o bounding box em EPSG:4326.
+    Captura a imagem RGB desse recorte e salva na pasta imagens ao lado do shapefile, nomeando pelo campo id.
+
+Ele trata dois cenários automaticamente (você só precisa ter a camada RGB no projeto):
+
+    Cenário A – você tem um GeoTIFF/ortofoto local carregado no QGIS → recorte direto via GDAL (resolução nativa máxima, GeoTIFF georreferenciado, sem perda). É o ideal para análise/ML.
+    Cenário B – sua camada RGB é do Google/ESRI/Bing (tiles XYZ via QuickMapServices) → o script renderiza a área do buffer em segundo plano (não é print de tela!) e salva um GeoTIFF georreferenciado (com EPSG:3857 embutido), então a localização é preservada perfeitamente.
+
+
+    Pré‑requisitos
+
+    Rodar no Console Python do QGIS (no Arch, o QGIS do repositório já embute osgeo.gdal no seu Python — from osgeo import gdal funciona sem instalar nada).
+    Ter a camada RGB no projeto (GeoTIFF local ou camada XYZ do Google/ESRI).
+    O campo id no shapefile (se chamar ID/Id, o script encontra sozinho; senão ajusta ID_FIELD).
+
+
+
+
+    Como rodar no seu PC (Arch)
+
+    Abra o QGIS, carregue o shapefile de pontos e a camada RGB (GeoTIFF local ou Google/ESRI via QuickMapServices).
+    Complementos → Console Python (ou Ctrl+Alt+P).
+    Cole o código, ajuste o bloco CONFIGURAÇÃO e clique em Executar (▶).
+
+Para salvar como arquivo e reusar: Complementos → Editor de scripts → Abrir script, cole, salve como captura_vosorocas.py e rode pelo botão Run.
+Ajustes rápidos que você vai querer fazer
+Objetivo
+
+O que mudar
+Tamanho fixo p/ dataset de ML (ex.: 512×512)
+
+TARGET_SIZE_PX = 512 (Cenário A) ou RENDER_SIZE_PX = 512 (Cenário B)
+Mais resolução no Cenário B (tiles)
+
+aumente RENDER_SIZE_PX (ex.: 2048 ≈ 0.3 m/px); o QGIS baixa o zoom de tile correspondente
+JPEG compacto em vez de GeoTIFF
+
+troque format='GTiff'→'JPEG' e out_path→.jpg (perde o georreferenciamento embutido → aí gere um .jgw+.prj junto)
+Sem perda máxima
+
+mantenha COMPRESS=DEFLATE; para lossless total use COMPRESS=LZW
+Buffer maior/menor
+
+BUFFER_M = 500
+Notas importantes
+
+    Por que não usar print/screenshot? O script salva GeoTIFF com EPSG e geotransform embutidos — quando você abrir em qualquer SIG, a imagem já estará na posição correta. É exatamente o que o print destrói.
+    Cenário B e termos de uso: renderizar tiles do Google/ESRI em lote é OK para uso acadêmico/pessoal, mas para laudo técnico/órgão ambiental prefira o Cenário A com ortofoto oficial (MapBiomas, Geoportal municipal, IGC) — você carrega o GeoTIFF no QGIS e o script cai automaticamente no recorte GDAL.
+    Rodar fora do QGIS (standalone): o Cenário A pode virar um script puro GDAL (gdal.Translate num loop com ogr2ogr/osgeo.ogr lendo o shp) — se quiser essa versão sem abrir o QGIS, me avisa que eu enxuto o código para rodar só com python-gdal do pacman.
+
+Se aparecer erro em algum id (ex.: ponto muito no canto do raster, ou camada XYZ com limite de zoom), me manda a linha do [ERRO] que eu ajusto o recorte. 👍
+
+
+
+a pasta do drive com as images e o s shp aqui :
+https://drive.google.com/drive/folders/1gF8WHcQGgjAlgiOtSB3yHabACgt1d_GN?usp=sharing

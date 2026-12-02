@@ -1,0 +1,19 @@
+# Imagens geradas (disponíveis no Google Drive, ver README)
+dados/imagens/
+dados/imagens_wayback/
+dados/*.log
+
+# Cache de tiles do GDAL_WMS
+.tile_cache/
+
+# Subprodutos do GDAL/QGIS
+*.aux.xml
+*.qix
+*.tmp.png
+
+# Arquivos compactados
+*.zip
+
+# Python
+__pycache__/
+*.pyc
