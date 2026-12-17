@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+# -**- coding: utf-8 -**-
 import os
 from urllib.parse import parse_qs
 from xml.sax.saxutils import escape
